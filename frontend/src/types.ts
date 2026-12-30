@@ -304,6 +304,48 @@ export interface EpisodeOutputs {
   qa_checks: QaCheckItem[];
 }
 
+export type ExplorerCategory = 'videos' | 'youtube_kit' | 'pipeline';
+export type ExplorerFileType =
+  | 'folder'
+  | 'video'
+  | 'image'
+  | 'audio'
+  | 'text'
+  | 'code'
+  | 'json'
+  | 'other';
+
+export interface ExplorerNode {
+  id: string;
+  name: string;
+  kind: 'folder' | 'file';
+  category: ExplorerCategory;
+  path: string;
+  rel_path: string;
+  size_bytes: number | null;
+  modified_at: number | null;
+  ext: string;
+  file_type: ExplorerFileType;
+  slug: string | null;
+  item_count?: number;
+  children?: ExplorerNode[];
+}
+
+export interface ChannelExplorerResponse {
+  channel_id: string;
+  channel_dir: string;
+  videos_dir: string;
+  roots: ExplorerNode[];
+}
+
+export interface TextFilePreviewResponse {
+  path: string;
+  filename: string;
+  size_bytes: number;
+  truncated: boolean;
+  content: string;
+}
+
 declare global {
   interface Window {
     studioDesktop?: {
