@@ -148,7 +148,7 @@ def build_studio_context(
     edit_protocol = (
         "### Safe Edit Protocol\n"
         "You are assisting with a local Multi-Channel YouTube Studio workspace. "
-        "NEVER violate hard studio rules (subsection-petty must stay Kokoro bm_george, "
+        "NEVER violate hard studio rules (Kokoro-locked channels must stay on local Kokoro TTS, "
         "sponsors_enabled: false, affiliates_enabled: false, audio-first lock).\n"
         "If you propose editing a file (config.yaml, rules/*, personas/*, or scripts/*), "
         "output a fenced block using this exact format so the app can show a diff/confirmation card:\n"

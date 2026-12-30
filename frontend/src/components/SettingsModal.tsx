@@ -88,7 +88,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 value={wsValue}
                 onChange={(e) => setWsValue(e.target.value)}
                 className="flex-1 rounded-lg border border-studio-border bg-studio-bg px-3 py-2 font-mono text-xs text-white focus:border-cyan-500 focus:outline-none"
-                placeholder="c:\Users\gerha\Downloads\youtube one"
+                placeholder="C:\path\to\studio-workspace"
               />
               {window.studioDesktop?.selectFolder && (
                 <button
@@ -118,7 +118,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 value={launchValue}
                 onChange={(e) => setLaunchValue(e.target.value)}
                 className="flex-1 rounded-lg border border-studio-border bg-studio-bg px-3 py-2 font-mono text-xs text-white focus:border-cyan-500 focus:outline-none"
-                placeholder="C:\Users\gerha\Downloads\YouTube Launch Ready"
+                placeholder="C:\path\to\YouTube Launch Ready"
               />
               {window.studioDesktop?.selectFolder && (
                 <button

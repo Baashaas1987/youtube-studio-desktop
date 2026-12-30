@@ -9,7 +9,7 @@ APP_ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = Path(os.environ.get("STUDIO_DATA_DIR") or APP_ROOT)
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 SETTINGS_FILE = DATA_DIR / "app_settings.json"
-DEFAULT_WORKSPACE_ROOT = r"c:\Users\gerha\Downloads\youtube one"
+DEFAULT_WORKSPACE_ROOT = str(Path.home() / "YouTube Studio Workspace")
 DEFAULT_LAUNCH_DIR = str(Path.home() / "Downloads" / "YouTube Launch Ready")
 
 

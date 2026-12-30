@@ -265,7 +265,7 @@ export const LaunchModal: React.FC<LaunchModalProps> = ({
                   <p className="mt-0.5 text-[11px] leading-relaxed text-cyan-100/80">
                     These {result.file_count} files are temporary upload copies. Once you finish
                     uploading to YouTube Studio, you can safely remove them using the button below
-                    (your original master exports in <code className="text-white">youtube one/</code>{' '}
+                    (your original master exports in <code className="text-white">workspace/videos/</code>{' '}
                     stay untouched).
                   </p>
                 </div>

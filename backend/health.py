@@ -170,10 +170,10 @@ def run_health_check(workspace_root: Path) -> dict[str, Any]:
     checks.append(
         {
             "id": "kokoro",
-            "name": "Local Kokoro TTS (subsection-petty)",
+            "name": "Local Kokoro TTS",
             "status": "ok" if kokoro_ok else "error",
             "version": out if out else "Not installed",
-            "detail": "Ready for bm_george local voiceover"
+            "detail": "Ready for local Kokoro voiceover"
             if kokoro_ok
             else "Install kokoro-onnx (or kokoro) and soundfile in host Python",
         }

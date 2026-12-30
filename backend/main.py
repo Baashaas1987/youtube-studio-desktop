@@ -308,7 +308,7 @@ async def upload_voice_ref(channel_id: str, file: UploadFile = File(...)) -> dic
     if detail["is_kokoro_locked"]:
         raise HTTPException(
             status_code=403,
-            detail="Hard Studio Rule: subsection-petty is locked to local Kokoro-82M (bm_george) and cannot use personal voice_ref.wav.",
+            detail="Hard Studio Rule: Kokoro-locked channels use local Kokoro-82M and cannot use personal voice_ref.wav.",
         )
     filename = (file.filename or "").lower()
     if not filename.endswith(".wav"):
@@ -443,7 +443,7 @@ async def run_pipeline_stage(payload: JobRunRequest) -> dict[str, Any]:
                 detail="Hard Studio Rule (Humanizer Gate): Run lint on 03_script.md and pass with exit code 0 before voice synthesis.",
             )
         if detail["is_kokoro_locked"]:
-            # STRICT VOICE SPLIT: subsection-petty MUST use local Kokoro-82M (bm_george)
+            # STRICT VOICE SPLIT: Kokoro-locked channels MUST use local Kokoro-82M
             kokoro_script = ch_dir / "scripts" / "run_kokoro_voice.py"
             if not kokoro_script.exists():
                 raise HTTPException(status_code=400, detail="scripts/run_kokoro_voice.py not found.")

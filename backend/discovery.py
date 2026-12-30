@@ -297,8 +297,7 @@ def discover_channels(workspace_root: Path) -> list[dict[str, Any]]:
 
         voice_engine = str(tts.get("engine") or "chatterbox").lower()
         is_kokoro_locked = (
-            ch_dir.name == "subsection-petty"
-            or voice_engine == "kokoro"
+            voice_engine == "kokoro"
             or (kaggle.get("voice_ref_path") == "")
         )
 
@@ -350,8 +349,7 @@ def get_channel_detail(workspace_root: Path, channel_id: str) -> dict[str, Any] 
 
     voice_engine = str(tts.get("engine") or "chatterbox").lower()
     is_kokoro_locked = (
-        channel_id == "subsection-petty"
-        or voice_engine == "kokoro"
+        voice_engine == "kokoro"
         or (kaggle.get("voice_ref_path") == "")
     )
 

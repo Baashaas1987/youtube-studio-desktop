@@ -41,9 +41,7 @@ import type {
 type WorkspaceTab = 'episodes' | 'runner' | 'branding' | 'outputs';
 
 export default function App() {
-  const [workspaceRoot, setWorkspaceRoot] = useState<string>(
-    'c:\\Users\\gerha\\Downloads\\youtube one'
-  );
+  const [workspaceRoot, setWorkspaceRoot] = useState<string>('');
   const [launchDir, setLaunchDir] = useState<string>('');
   const [launchDirConfigured, setLaunchDirConfigured] = useState<boolean>(false);
   const [launchTarget, setLaunchTarget] = useState<LaunchTarget | null>(null);
