@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   FolderOpen,
+  FolderTree,
   Layers,
   Palette,
-  PlaySquare,
   Rocket,
   Sparkles,
 } from 'lucide-react';
@@ -338,7 +338,7 @@ export default function App() {
                 ['episodes', 'Episodes', Layers],
                 ['runner', 'Pipeline Runner', Rocket],
                 ['branding', 'Branding & Rules', Palette],
-                ['outputs', 'Outputs & Launch Kit', PlaySquare],
+                ['outputs', 'Channel Explorer', FolderTree],
               ] as const
             ).map(([tabId, label, Icon]) => {
               const active = activeTab === tabId;
@@ -408,6 +408,7 @@ export default function App() {
                   channel={channelDetail}
                   selectedSlug={selectedSlug}
                   onSelectSlug={setSelectedSlug}
+                  fsTick={fsTick}
                   onLaunchVideo={(target) => setLaunchTarget(target)}
                 />
               )}

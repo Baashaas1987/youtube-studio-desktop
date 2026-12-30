@@ -742,3 +742,352 @@ def get_episode_outputs(workspace_root: Path, channel_id: str, slug: str) -> dic
         "requires_altered_content_disclosure": requires_disclosure,
         "qa_checks": qa_checks,
     }
+
+
+EXPLORER_SKIP_DIRS = {"__pycache__", "node_modules", ".venv", "venv", ".git", ".pytest_cache"}
+VIDEO_EXTS = {".mp4", ".mov", ".mkv", ".webm", ".avi"}
+IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"}
+AUDIO_EXTS = {".wav", ".mp3", ".m4a", ".ogg", ".flac", ".aac"}
+JSON_EXTS = {".json"}
+CODE_EXTS = {".py", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".yaml", ".yml", ".toml", ".sh", ".ps1", ".css", ".html"}
+TEXT_EXTS = {".txt", ".md", ".srt", ".vtt", ".csv", ".log", ".ini", ".cfg"}
+YOUTUBE_KIT_FILENAMES = {
+    "titles.txt",
+    "description.txt",
+    "tags.txt",
+    "pinned_comment.txt",
+    "subtitles.srt",
+    "video_probe.json",
+    "chapters.txt",
+    "launch_details.txt",
+}
+
+
+def _classify_file_type(ext: str) -> str:
+    if ext in VIDEO_EXTS:
+        return "video"
+    if ext in IMAGE_EXTS:
+        return "image"
+    if ext in AUDIO_EXTS:
+        return "audio"
+    if ext in JSON_EXTS:
+        return "json"
+    if ext in CODE_EXTS:
+        return "code"
+    if ext in TEXT_EXTS:
+        return "text"
+    return "other"
+
+
+def _build_file_node(
+    path: Path,
+    *,
+    category: str,
+    rel_path: str,
+    slug: str | None = None,
+) -> dict[str, Any]:
+    try:
+        st = path.stat()
+        size_bytes = st.st_size
+        modified_at = st.st_mtime
+    except OSError:
+        size_bytes = 0
+        modified_at = None
+    ext = path.suffix.lower()
+    return {
+        "id": f"{category}:{rel_path}",
+        "name": path.name,
+        "kind": "file",
+        "category": category,
+        "path": str(path),
+        "rel_path": rel_path,
+        "size_bytes": size_bytes,
+        "modified_at": modified_at,
+        "ext": ext,
+        "file_type": _classify_file_type(ext),
+        "slug": slug,
+    }
+
+
+def _scan_dir_tree(
+    directory: Path,
+    *,
+    category: str,
+    rel_prefix: str,
+    slug: str | None = None,
+    max_depth: int = 6,
+    depth: int = 0,
+) -> list[dict[str, Any]]:
+    if not directory.exists() or not directory.is_dir() or depth > max_depth:
+        return []
+
+    folders: list[dict[str, Any]] = []
+    files: list[dict[str, Any]] = []
+
+    try:
+        entries = sorted(directory.iterdir(), key=lambda p: p.name.lower())
+    except OSError:
+        return []
+
+    for entry in entries:
+        if entry.is_dir():
+            if entry.name in EXPLORER_SKIP_DIRS:
+                continue
+            child_rel = f"{rel_prefix}/{entry.name}" if rel_prefix else entry.name
+            child_slug = slug
+            if child_slug is None and category == "videos" and depth == 0:
+                child_slug = entry.name
+            elif child_slug is None and category == "pipeline" and directory.name == "episodes":
+                child_slug = entry.name
+            children = _scan_dir_tree(
+                entry,
+                category=category,
+                rel_prefix=child_rel,
+                slug=child_slug,
+                max_depth=max_depth,
+                depth=depth + 1,
+            )
+            try:
+                modified_at = entry.stat().st_mtime
+            except OSError:
+                modified_at = None
+            folders.append(
+                {
+                    "id": f"{category}:{child_rel}",
+                    "name": entry.name,
+                    "kind": "folder",
+                    "category": category,
+                    "path": str(entry),
+                    "rel_path": child_rel,
+                    "size_bytes": None,
+                    "modified_at": modified_at,
+                    "ext": "",
+                    "file_type": "folder",
+                    "slug": child_slug,
+                    "item_count": len(children),
+                    "children": children,
+                }
+            )
+        elif entry.is_file():
+            child_rel = f"{rel_prefix}/{entry.name}" if rel_prefix else entry.name
+            files.append(
+                _build_file_node(
+                    entry,
+                    category=category,
+                    rel_path=child_rel,
+                    slug=slug,
+                )
+            )
+
+    return folders + files
+
+
+def _build_youtube_kit_children(
+    episodes_dir: Path,
+    videos_channel_dir: Path,
+) -> list[dict[str, Any]]:
+    slugs: set[str] = set()
+    if episodes_dir.exists() and episodes_dir.is_dir():
+        for p in episodes_dir.iterdir():
+            if p.is_dir():
+                slugs.add(p.name)
+    if videos_channel_dir.exists() and videos_channel_dir.is_dir():
+        for p in videos_channel_dir.iterdir():
+            if p.is_dir():
+                slugs.add(p.name)
+
+    ep_nodes: list[dict[str, Any]] = []
+    for slug in sorted(slugs, key=str.lower):
+        ep_kit_dir = episodes_dir / slug / "07_youtube_upload_kit"
+        export_slug_dir = videos_channel_dir / slug
+
+        seen_names: set[str] = set()
+        kit_files: list[dict[str, Any]] = []
+
+        # 1. Include all files inside 07_youtube_upload_kit (if present)
+        if ep_kit_dir.exists() and ep_kit_dir.is_dir():
+            for entry in sorted(ep_kit_dir.iterdir(), key=lambda p: p.name.lower()):
+                if entry.is_file():
+                    key = entry.name.lower()
+                    if key not in seen_names:
+                        seen_names.add(key)
+                        kit_files.append(
+                            _build_file_node(
+                                entry,
+                                category="youtube_kit",
+                                rel_path=f"youtube_kit/{slug}/{entry.name}",
+                                slug=slug,
+                            )
+                        )
+
+        # 2. Include launch kit text, probe, subtitles, and thumbnails from videos/{channel}/{slug}
+        if export_slug_dir.exists() and export_slug_dir.is_dir():
+            for entry in sorted(export_slug_dir.iterdir(), key=lambda p: p.name.lower()):
+                if not entry.is_file():
+                    continue
+                key = entry.name.lower()
+                ext = entry.suffix.lower()
+                if key in seen_names:
+                    continue
+                if key in YOUTUBE_KIT_FILENAMES or ext in IMAGE_EXTS or ext == ".srt":
+                    seen_names.add(key)
+                    kit_files.append(
+                        _build_file_node(
+                            entry,
+                            category="youtube_kit",
+                            rel_path=f"youtube_kit/{slug}/{entry.name}",
+                            slug=slug,
+                        )
+                    )
+
+        folder_path = ep_kit_dir if ep_kit_dir.exists() else (export_slug_dir if export_slug_dir.exists() else episodes_dir / slug)
+        try:
+            modified_at = folder_path.stat().st_mtime if folder_path.exists() else None
+        except OSError:
+            modified_at = None
+
+        ep_nodes.append(
+            {
+                "id": f"youtube_kit:youtube_kit/{slug}",
+                "name": slug,
+                "kind": "folder",
+                "category": "youtube_kit",
+                "path": str(folder_path),
+                "rel_path": f"youtube_kit/{slug}",
+                "size_bytes": None,
+                "modified_at": modified_at,
+                "ext": "",
+                "file_type": "folder",
+                "slug": slug,
+                "item_count": len(kit_files),
+                "children": kit_files,
+            }
+        )
+
+    return ep_nodes
+
+
+def _build_videos_children(
+    episodes_dir: Path,
+    videos_channel_dir: Path,
+) -> list[dict[str, Any]]:
+    # Start with real directory tree of videos/{channel_id}
+    nodes = _scan_dir_tree(
+        videos_channel_dir,
+        category="videos",
+        rel_prefix="videos",
+        max_depth=4,
+    )
+
+    # Ensure episodes that have rendered videos only inside pipelines/.../05_video or 08_short also appear
+    existing_slugs = {n["name"].lower() for n in nodes if n["kind"] == "folder"}
+    if episodes_dir.exists() and episodes_dir.is_dir():
+        for ep_dir in sorted(episodes_dir.iterdir(), key=lambda p: p.name.lower()):
+            if not ep_dir.is_dir() or ep_dir.name.lower() in existing_slugs:
+                continue
+            video_files: list[dict[str, Any]] = []
+            for sub in (ep_dir / "05_video", ep_dir / "08_short"):
+                if sub.exists() and sub.is_dir():
+                    for f in sorted(sub.iterdir(), key=lambda p: p.name.lower()):
+                        if f.is_file() and f.suffix.lower() in VIDEO_EXTS:
+                            video_files.append(
+                                _build_file_node(
+                                    f,
+                                    category="videos",
+                                    rel_path=f"videos/{ep_dir.name}/{f.name}",
+                                    slug=ep_dir.name,
+                                )
+                            )
+            if video_files:
+                nodes.append(
+                    {
+                        "id": f"videos:videos/{ep_dir.name}",
+                        "name": ep_dir.name,
+                        "kind": "folder",
+                        "category": "videos",
+                        "path": str(ep_dir / "05_video"),
+                        "rel_path": f"videos/{ep_dir.name}",
+                        "size_bytes": None,
+                        "modified_at": ep_dir.stat().st_mtime,
+                        "ext": "",
+                        "file_type": "folder",
+                        "slug": ep_dir.name,
+                        "item_count": len(video_files),
+                        "children": video_files,
+                    }
+                )
+
+    return nodes
+
+
+def get_channel_explorer_tree(workspace_root: Path, channel_id: str) -> dict[str, Any] | None:
+    channel_dir = workspace_root / "pipelines" / channel_id
+    if not channel_dir.exists() or not channel_dir.is_dir():
+        return None
+
+    videos_channel_dir = workspace_root / "videos" / channel_id
+    episodes_dir = channel_dir / "episodes"
+
+    videos_children = _build_videos_children(episodes_dir, videos_channel_dir)
+    kit_children = _build_youtube_kit_children(episodes_dir, videos_channel_dir)
+    pipeline_children = _scan_dir_tree(
+        channel_dir,
+        category="pipeline",
+        rel_prefix="pipeline",
+        max_depth=6,
+    )
+
+    roots = [
+        {
+            "id": "root:videos",
+            "name": "Videos",
+            "kind": "folder",
+            "category": "videos",
+            "path": str(videos_channel_dir if videos_channel_dir.exists() else channel_dir),
+            "rel_path": "videos",
+            "size_bytes": None,
+            "modified_at": videos_channel_dir.stat().st_mtime if videos_channel_dir.exists() else None,
+            "ext": "",
+            "file_type": "folder",
+            "slug": None,
+            "item_count": len(videos_children),
+            "children": videos_children,
+        },
+        {
+            "id": "root:youtube_kit",
+            "name": "YouTube Kit",
+            "kind": "folder",
+            "category": "youtube_kit",
+            "path": str(videos_channel_dir if videos_channel_dir.exists() else episodes_dir),
+            "rel_path": "youtube_kit",
+            "size_bytes": None,
+            "modified_at": episodes_dir.stat().st_mtime if episodes_dir.exists() else None,
+            "ext": "",
+            "file_type": "folder",
+            "slug": None,
+            "item_count": len(kit_children),
+            "children": kit_children,
+        },
+        {
+            "id": "root:pipeline",
+            "name": "Pipeline",
+            "kind": "folder",
+            "category": "pipeline",
+            "path": str(channel_dir),
+            "rel_path": "pipeline",
+            "size_bytes": None,
+            "modified_at": channel_dir.stat().st_mtime,
+            "ext": "",
+            "file_type": "folder",
+            "slug": None,
+            "item_count": len(pipeline_children),
+            "children": pipeline_children,
+        },
+    ]
+
+    return {
+        "channel_id": channel_id,
+        "channel_dir": str(channel_dir),
+        "videos_dir": str(videos_channel_dir),
+        "roots": roots,
+    }

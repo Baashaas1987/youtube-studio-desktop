@@ -2,6 +2,7 @@ import type {
   AiProviderInfo,
   AppSettings,
   ChannelDetail,
+  ChannelExplorerResponse,
   ChannelSummary,
   EpisodeGatesResponse,
   EpisodeOutputs,
@@ -11,6 +12,7 @@ import type {
   ProposedEdit,
   SaturationResult,
   StudioContextResponse,
+  TextFilePreviewResponse,
 } from './types';
 
 const API_BASE =
@@ -58,6 +60,21 @@ export async function getChannels(): Promise<{
 
 export async function getChannelDetail(channelId: string): Promise<ChannelDetail> {
   return fetchJson<ChannelDetail>(`/api/channels/${encodeURIComponent(channelId)}`);
+}
+
+export async function getChannelExplorer(
+  channelId: string
+): Promise<ChannelExplorerResponse> {
+  return fetchJson<ChannelExplorerResponse>(
+    `/api/channels/${encodeURIComponent(channelId)}/explorer`
+  );
+}
+
+export async function getTextFilePreview(
+  absPath: string
+): Promise<TextFilePreviewResponse> {
+  const qs = new URLSearchParams({ path: absPath });
+  return fetchJson<TextFilePreviewResponse>(`/api/files/text?${qs.toString()}`);
 }
 
 export async function getEpisodeOutputs(

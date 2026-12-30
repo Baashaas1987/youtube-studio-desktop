@@ -26,7 +26,12 @@ from .config_store import (
     save_settings,
     set_avatar_placement,
 )
-from .discovery import discover_channels, get_channel_detail, get_episode_outputs
+from .discovery import (
+    discover_channels,
+    get_channel_detail,
+    get_channel_explorer_tree,
+    get_episode_outputs,
+)
 from .gates import detect_channel_cli_capabilities, evaluate_episode_gates, write_episode_meta
 from .health import run_health_check
 from .job_manager import find_host_python, job_manager
@@ -203,6 +208,14 @@ def read_channel(channel_id: str) -> dict[str, Any]:
     if not detail:
         raise HTTPException(status_code=404, detail=f"Channel not found: {channel_id}")
     return detail
+
+
+@app.get("/api/channels/{channel_id}/explorer")
+def read_channel_explorer(channel_id: str) -> dict[str, Any]:
+    tree = get_channel_explorer_tree(get_workspace_root(), channel_id)
+    if not tree:
+        raise HTTPException(status_code=404, detail=f"Channel not found: {channel_id}")
+    return tree
 
 
 @app.get("/api/channels/{channel_id}/episodes/{slug}/outputs")
@@ -655,6 +668,32 @@ def post_scaffold_channel(payload: ScaffoldChannelRequest) -> dict[str, Any]:
 
 
 # ---- Media & System ----
+
+
+@app.get("/api/files/text")
+def read_text_file(path: str = Query(..., description="Absolute path inside workspace root")) -> dict[str, Any]:
+    ws = get_workspace_root().resolve()
+    try:
+        target = Path(path).resolve()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid file path")
+
+    if not str(target).lower().startswith(str(ws).lower()):
+        raise HTTPException(status_code=403, detail="Access denied outside workspace root")
+    if not target.exists() or not target.is_file():
+        raise HTTPException(status_code=404, detail="File not found")
+
+    max_bytes = 256 * 1024
+    raw = target.read_bytes()
+    truncated = len(raw) > max_bytes
+    text = raw[:max_bytes].decode("utf-8", errors="replace")
+    return {
+        "path": str(target),
+        "filename": target.name,
+        "size_bytes": len(raw),
+        "truncated": truncated,
+        "content": text,
+    }
 
 
 @app.get("/api/media")
