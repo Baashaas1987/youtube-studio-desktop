@@ -1,0 +1,61 @@
+{
+  "name": "youtube-studio-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Multi-Channel YouTube Studio Desktop App",
+  "author": "YouTube Studio Local",
+  "main": "electron/main.js",
+  "scripts": {
+    "dev:backend": "backend\\.venv\\Scripts\\python.exe -m uvicorn backend.main:app --host 127.0.0.1 --port 8765 --reload",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "build:frontend": "npm --prefix frontend run build",
+    "build:backend": "backend\\.venv\\Scripts\\pyinstaller.exe --noconfirm --onefile --noconsole --name studio-api --distpath backend\\dist --workpath backend\\build --specpath backend\\build --hidden-import uvicorn.logging --hidden-import uvicorn.loops.auto --hidden-import uvicorn.protocols.http.auto --hidden-import uvicorn.protocols.websockets.auto --hidden-import uvicorn.lifespan.on --hidden-import watchdog.observers.winapi backend\\launcher.py",
+    "build:win": "npm run build:backend && npm run build:frontend && electron-builder --win nsis",
+    "dev:electron": "cross-env ELECTRON_DEV=1 electron .",
+    "start": "electron .",
+    "dev": "concurrently -k -n API,UI,APP -c cyan,magenta,yellow \"npm run dev:backend\" \"npm run dev:frontend\" \"wait-on http://127.0.0.1:5173 http://127.0.0.1:8765/api/health/ping && npm run dev:electron\""
+  },
+  "build": {
+    "appId": "com.local.multichannel.youtubestudio",
+    "productName": "Multi-Channel YouTube Studio",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "electron/**/*",
+      "frontend/dist/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "backend/dist/studio-api.exe",
+        "to": "backend/studio-api.exe"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ],
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Multi-Channel YouTube Studio",
+      "artifactName": "${productName} Setup ${version}.${ext}"
+    }
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "cross-env": "^7.0.3",
+    "electron": "^35.1.5",
+    "electron-builder": "^26.0.12",
+    "wait-on": "^8.0.3"
+  }
+}
